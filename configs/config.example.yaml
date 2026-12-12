@@ -1,0 +1,34 @@
+server:
+  port: "9080"
+  mode: release
+
+database:
+  host: mysql
+  port: 3306
+  user: lake
+  password: change-me
+  dbname: stock_system
+
+scheduler:
+  enabled: true
+  interval: 30s
+
+market_data:
+  source: tonghuashun
+  api_key: ""
+  retry_times: 3
+
+iframe:
+  tonghuashun: "https://basic.10jqka.com.cn/{{.Code}}.html"
+  eastmoney: "https://quote.eastmoney.com/{{.Code}}.html"
+  xueqiu: "https://xueqiu.com/S/{{.Code}}"
+
+fuyao:
+  api_key: ""
+  api_url: "https://fuyao.aicubes.cn"
+
+chan_service:
+  url: "http://chan:9081"
+  mode: http
+  timeout: 30
+  retry: 2

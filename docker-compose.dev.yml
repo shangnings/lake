@@ -1,0 +1,14 @@
+services:
+  mysql:
+    ports:
+      - "${LAKE_MYSQL_PORT:-3306}:3306"
+
+  api:
+    environment:
+      LAKE_SERVER_MODE: debug
+    ports:
+      - "${LAKE_API_PORT:-9080}:9080"
+
+  chan:
+    ports:
+      - "${LAKE_CHAN_PORT:-9081}:9081"

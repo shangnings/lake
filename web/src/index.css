@@ -1,0 +1,199 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --app-bg: #f4f7fb;
+  --app-surface: #ffffff;
+  --app-surface-alt: #f8fafc;
+  --app-border: #e3e9f2;
+  --app-text: #172033;
+  --app-muted: #6b7a90;
+  --app-shadow: 0 3px 14px rgba(20, 38, 68, 0.07);
+  --app-sidebar-bg: linear-gradient(180deg, #ffffff 0%, #f6f9fd 100%);
+  --app-sidebar-text: #172033;
+  --app-workspace-bg: #edf2f8;
+  --app-workspace-panel: #ffffff;
+  --app-workspace-border: #dce5f0;
+  --app-workspace-top: linear-gradient(180deg, #ffffff 0%, #f5f8fc 100%);
+  --app-input-bg: #ffffff;
+  --app-chart-shell: #ffffff;
+  --app-chart-header: linear-gradient(180deg, #ffffff 0%, #f7f9fc 100%);
+  --app-chart-toolbar: #f8fafc;
+  --app-chart-text: #172033;
+  --app-chart-muted: #64748b;
+  --app-chart-grid: rgba(100, 116, 139, 0.16);
+  --app-chart-overlay: rgba(255, 255, 255, 0.88);
+  --app-chart-hover: rgba(248, 250, 252, 0.92);
+  --app-workspace-accent-soft: rgba(47, 129, 247, 0.08);
+  --app-workspace-active-tab: #e8f2ff;
+  --app-workspace-active-tab-text: #1459b8;
+  --app-workspace-active-tab-border: #bfd7ff;
+  --app-workspace-active-row: linear-gradient(90deg, rgba(47, 129, 247, 0.13), rgba(25, 194, 200, 0.03));
+  --app-workspace-active-row-border: rgba(76, 160, 255, 0.18);
+  --app-workspace-active-row-text: #10213a;
+  --app-workspace-row-text: #24324a;
+  --app-workspace-active-code: #1f6feb;
+  --app-workspace-row-code: #708198;
+  --app-workspace-watermark: #dce9f8;
+  --app-workspace-main: #f8fbff;
+  --app-workspace-button-bg: #ffffff;
+  --app-workspace-danger-bg: #fff6f6;
+  --app-workspace-danger-border: #f1c2c7;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --app-bg: #080d16;
+  --app-surface: #101a29;
+  --app-surface-alt: #111c2b;
+  --app-border: #223047;
+  --app-text: #dbe7f5;
+  --app-muted: #7f91a9;
+  --app-shadow: 0 10px 34px rgba(0, 0, 0, 0.24);
+  --app-sidebar-bg: linear-gradient(180deg, #0b1220 0%, #0d1727 100%);
+  --app-sidebar-text: #f5f8ff;
+  --app-workspace-bg: #070c14;
+  --app-workspace-panel: #0b1320;
+  --app-workspace-border: #1d2a3d;
+  --app-workspace-top: linear-gradient(180deg, #0d1726 0%, #0a121e 100%);
+  --app-input-bg: #0f1927;
+  --app-chart-shell: #0d1117;
+  --app-chart-header: linear-gradient(180deg, #18202b 0%, #121821 100%);
+  --app-chart-toolbar: #111821;
+  --app-chart-text: #e6edf3;
+  --app-chart-muted: #8b949e;
+  --app-chart-grid: rgba(110, 118, 129, 0.18);
+  --app-chart-overlay: rgba(13, 17, 23, 0.86);
+  --app-chart-hover: rgba(17, 23, 34, 0.9);
+  --app-workspace-accent-soft: rgba(56, 189, 248, 0.13);
+  --app-workspace-active-tab: #13263d;
+  --app-workspace-active-tab-text: #dff6ff;
+  --app-workspace-active-tab-border: #25486d;
+  --app-workspace-active-row: linear-gradient(90deg, rgba(47, 129, 247, 0.22), rgba(25, 194, 200, 0.06));
+  --app-workspace-active-row-border: rgba(76, 160, 255, 0.2);
+  --app-workspace-active-row-text: #f1f8ff;
+  --app-workspace-row-text: #c9d4e2;
+  --app-workspace-active-code: #78c8ff;
+  --app-workspace-row-code: #687b93;
+  --app-workspace-watermark: #18314f;
+  --app-workspace-main: #0a101a;
+  --app-workspace-button-bg: #111c2b;
+  --app-workspace-danger-bg: #111c2b;
+  --app-workspace-danger-border: #4c2632;
+}
+
+body {
+  margin: 0;
+  min-width: 1180px;
+  background: var(--app-bg);
+  color: var(--app-text);
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--app-muted);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.watchlist-dark-input.ant-input-affix-wrapper {
+  border-color: var(--app-border);
+  background: var(--app-input-bg);
+}
+
+.watchlist-dark-input.ant-input-affix-wrapper:hover,
+.watchlist-dark-input.ant-input-affix-wrapper-focused {
+  border-color: #3b82f6;
+}
+
+.watchlist-dark-input input {
+  color: var(--app-text);
+}
+
+.watchlist-dark-input input::placeholder {
+  color: var(--app-muted);
+}
+
+.theme-surface {
+  background: var(--app-surface) !important;
+  border-color: var(--app-border) !important;
+  box-shadow: var(--app-shadow);
+  color: var(--app-text);
+}
+
+.theme-muted {
+  color: var(--app-muted) !important;
+}
+
+[data-theme="light"] .chan-analysis-page .text-white {
+  color: var(--app-text) !important;
+}
+
+[data-theme="light"] .chan-analysis-page .text-gray-500,
+[data-theme="light"] .chan-analysis-page .text-gray-600,
+[data-theme="light"] .chan-analysis-page .text-gray-400 {
+  color: var(--app-muted) !important;
+}
+
+[data-theme="light"] .chan-analysis-page .border-gray-800,
+[data-theme="light"] .chan-analysis-page .border-gray-700 {
+  border-color: var(--app-border) !important;
+}
+
+[data-theme="light"] .chan-analysis-page .bg-gray-900\/60,
+[data-theme="light"] .chan-analysis-page .bg-gray-900\/40 {
+  background: var(--app-surface) !important;
+}
+
+.calendar-key-date .ant-picker-cell-inner {
+  color: #d9363e !important;
+  font-weight: 700;
+  background: rgba(217, 54, 62, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(217, 54, 62, 0.3);
+}
+
+.calendar-key-date-dot {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d9363e;
+  box-shadow: 0 0 0 2px var(--app-surface);
+  pointer-events: none;
+}
+
+.calendar-legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.calendar-legend-dot-red {
+  background: #d9363e;
+}
+
+.calendar-legend-dot-green {
+  background: #52c41a;
+}

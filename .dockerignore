@@ -1,0 +1,43 @@
+# Go build cache
+/.cache/go-build
+/.cache/mod
+/backups/
+/.github/
+/.hermes/
+*.log
+/backtest
+/kline
+/lake-backtest
+/lake-kline
+/lake-server
+/server
+/server.log
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Node
+node_modules/
+web/dist/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
+
+# Config (keep in image but not from local)
+config.yaml
+
+# Python services
+tools/trading/.venv/

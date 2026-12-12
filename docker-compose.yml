@@ -1,0 +1,136 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-stock_system}
+      MYSQL_USER: ${MYSQL_USER:-lake}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change-me}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change-root-password}
+      TZ: ${TZ:-Asia/Shanghai}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+    networks:
+      - lake_internal
+
+  init:
+    image: lake-api:local
+    build:
+      context: .
+      dockerfile: build/api.Dockerfile
+    command: ["/app/lake-init"]
+    environment:
+      LAKE_DATABASE_HOST: mysql
+      LAKE_DATABASE_PORT: 3306
+      LAKE_DATABASE_USER: ${MYSQL_USER:-lake}
+      LAKE_DATABASE_PASSWORD: ${MYSQL_PASSWORD:-change-me}
+      LAKE_DATABASE_DBNAME: ${MYSQL_DATABASE:-stock_system}
+      LAKE_BOOTSTRAP_ROOT: /app
+      LAKE_SEED_DATA: ${SEED_DATA:-true}
+      TZ: ${TZ:-Asia/Shanghai}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - lake_internal
+
+  chan:
+    image: lake-chan:local
+    build:
+      context: .
+      dockerfile: build/chan.Dockerfile
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: ${MYSQL_USER:-lake}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-change-me}
+      DB_NAME: ${MYSQL_DATABASE:-stock_system}
+      CHAN_SERVICE_HOST: 0.0.0.0
+      CHAN_SERVICE_PORT: 9081
+      FUYAO_API_KEY: ${FUYAO_API_KEY:-}
+      FUYAO_API_URL: ${FUYAO_API_URL:-https://fuyao.aicubes.cn}
+      DB_FALLBACK_RATIO: ${DB_FALLBACK_RATIO:-0.8}
+      TZ: ${TZ:-Asia/Shanghai}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9081/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - lake_internal
+
+  api:
+    image: lake-api:local
+    build:
+      context: .
+      dockerfile: build/api.Dockerfile
+    environment:
+      LAKE_SERVER_MODE: ${LAKE_SERVER_MODE:-release}
+      LAKE_DATABASE_HOST: mysql
+      LAKE_DATABASE_PORT: 3306
+      LAKE_DATABASE_USER: ${MYSQL_USER:-lake}
+      LAKE_DATABASE_PASSWORD: ${MYSQL_PASSWORD:-change-me}
+      LAKE_DATABASE_DBNAME: ${MYSQL_DATABASE:-stock_system}
+      LAKE_FUYAO_API_KEY: ${FUYAO_API_KEY:-}
+      LAKE_FUYAO_API_URL: ${FUYAO_API_URL:-https://fuyao.aicubes.cn}
+      LAKE_CHAN_SERVICE_URL: http://chan:9081
+      LAKE_CHAN_SERVICE_MODE: http
+      LAKE_CHAN_SERVICE_TIMEOUT: 30
+      LAKE_CHAN_SERVICE_RETRY: 2
+      LAKE_SCHEDULER_ENABLED: ${LAKE_SCHEDULER_ENABLED:-true}
+      TZ: ${TZ:-Asia/Shanghai}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      chan:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9080/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - lake_internal
+
+  web:
+    image: lake-web:local
+    build:
+      context: .
+      dockerfile: build/web.Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+    ports:
+      - "${LAKE_WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - lake_internal
+
+volumes:
+  mysql_data:
+
+networks:
+  lake_internal:
+    driver: bridge

@@ -1,0 +1,81 @@
+# Local secrets and runtime configuration
+config.yaml
+.env
+.env.*
+!.env.example
+backups/
+
+# Agent and local-only workspace data
+.claude/
+.hermes/
+HERMES.md
+sndata/
+/启动说明.md
+
+# Legacy host-specific deployment files
+verify-traefik-auth.sh
+docker-compose.traefik-fixed.yml
+docs/traefik-auth-fix-report.md
+
+# Binaries and build output
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+/main
+/server
+/backtest
+/kline
+/lake-server
+/lake-backtest
+/lake-kline
+dist/
+web/dist/
+web/tsconfig.tsbuildinfo
+
+# Deployment build files are source, not local output
+build/
+!build/
+build/*
+!build/api.Dockerfile
+!build/chan.Dockerfile
+!build/web.Dockerfile
+!build/nginx/
+!build/nginx/default.conf
+
+# Dependencies and virtual environments
+vendor/
+node_modules/
+.venv/
+venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.pyo
+.ruff_cache/
+
+# Nested upstream Git metadata (vendored source is tracked by Lake)
+.git/
+
+# Go workspace files
+go.work
+go.work.sum
+
+# Logs and temporary files
+*.log
+logs/
+tmp/
+temp/
+
+# IDE and OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
