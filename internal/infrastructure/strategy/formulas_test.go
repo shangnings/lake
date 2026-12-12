@@ -33,9 +33,9 @@ func TestDefaultFormula(t *testing.T) {
 }
 
 func TestDefaultFormulasMatchInitSQL(t *testing.T) {
-	sqlData, err := os.ReadFile(filepath.Join("..", "..", "..", "scripts", "init_db.sql"))
+	sqlData, err := os.ReadFile(filepath.Join("..", "..", "..", "scripts", "migrations", "001_baseline.sql"))
 	if err != nil {
-		t.Fatalf("read init_db.sql: %v", err)
+		t.Fatalf("read baseline migration: %v", err)
 	}
 
 	codes := []string{
@@ -50,7 +50,7 @@ func TestDefaultFormulasMatchInitSQL(t *testing.T) {
 	for _, code := range codes {
 		formula := DefaultFormula(code)
 		if !strings.Contains(string(sqlData), formula) {
-			t.Errorf("init_db.sql does not match DefaultFormula(%q)", code)
+			t.Errorf("baseline migration does not match DefaultFormula(%q)", code)
 		}
 	}
 }

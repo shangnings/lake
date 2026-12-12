@@ -22,4 +22,4 @@ POST /api/screening/tasks/{task_id}/run
 POST /api/backtest/run
 ```
 
-策略默认值、同花顺参考公式和启用状态由 `scripts/init_db.sql` 初始化，运行配置统一来自 `chan-service` 的环境变量或根目录 `config.yaml`。
+策略默认值、同花顺参考公式和启用状态由 `scripts/migrations/001_baseline.sql` 初始化，运行配置统一来自 `chan-service` 的环境变量或根目录 `config.yaml`。

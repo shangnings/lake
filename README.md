@@ -221,13 +221,14 @@ npm run dev
 
 ## 数据库初始化
 
-`lake-init` 使用一次性迁移记录保证初始化可重复执行：
+`lake-init` 使用顺序迁移和 SHA-256 校验保证初始化可重复执行：
 
-1. 执行 `scripts/init_db.sql` 创建业务表和策略数据。
-2. 执行 `data/seed_sectors.sql` 导入板块。
-3. 执行 `data/seed_stocks.sql` 导入股票名称、代码、市场和板块关系。
-4. 执行 `data/seed_indices.sql` 导入上证指数、深证成指、创业板指等指数。
-5. 写入 `schema_migrations`，后续启动自动跳过已完成版本。
+1. 执行 `scripts/migrations/001_baseline.sql` 创建业务表和策略数据。
+2. 按版本执行 `data/seed_*.sql` 导入板块、股票和指数。
+3. 写入 `schema_migrations`，记录版本、名称、SHA-256 校验和与执行时间。
+4. 后续启动自动跳过已完成版本，并拒绝执行内容已变化的旧迁移。
+
+新增数据库变更时必须创建下一个编号文件，例如 `005_add_example.sql`，不能修改已经发布的迁移文件。
 
 只建表、不导入种子数据：
 
@@ -308,6 +309,7 @@ GitHub Actions 会自动运行 Go 测试和构建、前端构建、Python 语法
 
 - 问题反馈：[GitHub Issues](https://github.com/shangnings/lake/issues)
 - 贡献说明：[CONTRIBUTING.md](CONTRIBUTING.md)
+- 版本管理：[docs/versioning.md](docs/versioning.md)
 - 安全策略：[SECURITY.md](SECURITY.md)
 - 行为准则：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 

@@ -50,6 +50,13 @@ jobs:
 
   database-init:
     runs-on: ubuntu-latest
+    env:
+      LAKE_DATABASE_HOST: 127.0.0.1
+      LAKE_DATABASE_PORT: 3306
+      LAKE_DATABASE_USER: lake
+      LAKE_DATABASE_PASSWORD: lake-test
+      LAKE_DATABASE_DBNAME: stock_system
+      LAKE_SEED_DATA: "false"
     services:
       mysql:
         image: mysql:8.0
@@ -72,13 +79,13 @@ jobs:
           go-version-file: go.mod
           cache: true
       - run: go run ./cmd/lake-init
+      - run: go run ./cmd/lake-init
+      - run: go run ./cmd/lake-init
         env:
-          LAKE_DATABASE_HOST: 127.0.0.1
-          LAKE_DATABASE_PORT: 3306
-          LAKE_DATABASE_USER: lake
-          LAKE_DATABASE_PASSWORD: lake-test
-          LAKE_DATABASE_DBNAME: stock_system
-          LAKE_SEED_DATA: "false"
+          LAKE_SEED_DATA: "true"
+      - run: go run ./cmd/lake-init
+        env:
+          LAKE_SEED_DATA: "true"
 
   docker:
     runs-on: ubuntu-latest

@@ -60,12 +60,12 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 
 `init` 服务执行：
 
-1. `scripts/init_db.sql`
+1. `scripts/migrations/001_baseline.sql`
 2. `data/seed_sectors.sql`
 3. `data/seed_stocks.sql`
 4. `data/seed_indices.sql`
 
-成功后写入 `schema_migrations`。设置 `SEED_DATA=false` 可以只建表、不导入种子数据。
+每个版本成功后写入 `schema_migrations`，并记录 SHA-256 校验和。设置 `SEED_DATA=false` 可以只建表、不导入种子数据。
 
 ## 升级
 
