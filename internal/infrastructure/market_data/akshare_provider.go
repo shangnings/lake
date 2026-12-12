@@ -4,25 +4,30 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os/exec"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// AKShareProvider 通过Python subprocess调用akshare获取行情数据
+// AKShareProvider 通过 chan-service 调用 AKShare 获取行情数据
 type AKShareProvider struct {
-	pythonPath string
-	scriptPath string
-	timeout    time.Duration
+	chanServiceURL string
+	timeout        time.Duration
 }
 
 // NewAKShareProvider 创建AKShare数据源提供者
 func NewAKShareProvider() *AKShareProvider {
+	baseURL := strings.TrimRight(os.Getenv("LAKE_CHAN_SERVICE_URL"), "/")
+	if baseURL == "" {
+		baseURL = "http://localhost:9081"
+	}
 	return &AKShareProvider{
-		pythonPath: "python3",
-		scriptPath: "tools/trading/akshare_kline.py",
-		timeout:    30 * time.Second,
+		chanServiceURL: baseURL,
+		timeout:        60 * time.Second,
 	}
 }
 
@@ -37,14 +42,34 @@ func (p *AKShareProvider) GetKLine(ctx context.Context, stockCode string, days i
 		return nil, fmt.Errorf("invalid stock code: %s", stockCode)
 	}
 
-	// 调用Python脚本
-	cmd := exec.CommandContext(ctx, p.pythonPath, p.scriptPath, code, strconv.Itoa(days))
-	output, err := cmd.Output()
+	endpoint := fmt.Sprintf(
+		"%s/api/kline/akshare/%s?days=%d",
+		p.chanServiceURL,
+		url.PathEscape(code),
+		days,
+	)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			return nil, fmt.Errorf("akshare script failed (exit %d): %s", exitErr.ExitCode(), string(exitErr.Stderr))
+		return nil, fmt.Errorf("create akshare request failed: %w", err)
+	}
+	resp, err := (&http.Client{Timeout: p.timeout}).Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("chan-service akshare request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	output, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read chan-service akshare response failed: %w", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		var errorResponse struct {
+			Detail string `json:"detail"`
 		}
-		return nil, fmt.Errorf("akshare script error: %w", err)
+		if json.Unmarshal(output, &errorResponse) == nil && errorResponse.Detail != "" {
+			return nil, fmt.Errorf("chan-service akshare: %s", errorResponse.Detail)
+		}
+		return nil, fmt.Errorf("chan-service akshare returned status %d", resp.StatusCode)
 	}
 
 	// 解析JSON输出

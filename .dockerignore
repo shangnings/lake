@@ -17,6 +17,7 @@
 __pycache__/
 *.py[cod]
 *.pyo
+.ruff_cache/
 .venv/
 venv/
 
@@ -40,4 +41,4 @@ Thumbs.db
 config.yaml
 
 # Python services
-tools/trading/.venv/
+services/chan-service/.venv/

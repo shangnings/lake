@@ -51,9 +51,20 @@ Lake 是一个面向 A 股研究的缠论可视化工作台。它将缠论笔、
 ```
 
 - `web` 提供 React 静态资源，并将 `/api` 反向代理到 Go API。
-- `api` 处理业务请求、策略调度、行情聚合和数据库访问。
-- `chan` 基于 Python 计算缠论结构，并向 Go API 提供 HTTP 服务。
+- `api` 处理业务请求、任务调度、行情聚合和数据库访问。
+- `chan` 统一提供 Python 行情适配、缠论计算、形态筛选和策略回测 API。
 - `init` 是一次性容器，负责幂等建表和导入板块、股票、指数及策略种子数据。
+
+Go API 不再直接启动 Python 进程。需要 Python 能力的请求统一通过 `http://chan:9081` 调用：
+
+```text
+GET  /api/kline/{stock_code}
+GET  /api/kline/akshare/{stock_code}
+GET  /api/chan/analyze
+GET  /api/screening/strategies
+POST /api/screening/tasks/{task_id}/run
+POST /api/backtest/run
+```
 
 ## 快速开始
 
@@ -178,8 +189,8 @@ go run ./cmd/lake-init
 ### 2. 启动 Python 缠论服务
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv services/chan-service/.venv
+source services/chan-service/.venv/bin/activate
 pip install -r services/chan-service/requirements.txt
 python3 services/chan-service/main.py
 ```
@@ -261,9 +272,8 @@ lake/
 ├── internal/                 # Go 业务、领域、基础设施和路由代码
 ├── scripts/                  # 初始化 SQL 和运维脚本
 ├── services/
-│   └── chan-service/         # Python 缠论 HTTP 服务
-├── tools/
-│   └── trading/              # Python 策略与 chanpy_lib 依赖
+│   └── chan-service/         # Python 行情、缠论、筛选和回测服务
+│       └── trading/          # 策略、数据适配器与 chanpy_lib
 ├── web/                      # React 18 + Vite + Ant Design 前端
 ├── docker-compose.yml        # 生产栈
 ├── docker-compose.dev.yml    # 开发端口覆盖
@@ -286,7 +296,7 @@ npm ci
 npm run build
 cd ..
 
-python3 -m py_compile services/chan-service/*.py
+python3 -m compileall -q services/chan-service
 docker compose config --quiet
 ```
 
@@ -311,4 +321,4 @@ Lake 仅用于技术研究、学习和策略验证，不构成任何投资建议
 
 本项目使用 [MIT License](LICENSE)。
 
-Python 缠论计算依赖包含来自 `Vespa314/chan.py` 的代码，该项目使用 MIT License，其许可证保留在 `tools/trading/chanpy_lib/LICENSE`。
+Python 缠论计算依赖包含来自 `Vespa314/chan.py` 的代码，该项目使用 MIT License，其许可证保留在 `services/chan-service/trading/chanpy_lib/LICENSE`。

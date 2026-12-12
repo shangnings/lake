@@ -79,10 +79,10 @@ else
     info "  akshare 安装完成 ✅"
 fi
 
-# 检查 tools 目录下其他 Python 依赖
-if [ -f "$PROJECT_DIR/tools/trading/requirements.txt" ]; then
-    info "  安装 tools/trading Python 依赖..."
-    pip3 install -r "$PROJECT_DIR/tools/trading/requirements.txt" -q
+# 安装缠论服务的 Python 依赖
+if [ -f "$PROJECT_DIR/services/chan-service/requirements.txt" ]; then
+    info "  安装 chan-service Python 依赖..."
+    pip3 install -r "$PROJECT_DIR/services/chan-service/requirements.txt" -q
     info "  Python 依赖安装完成 ✅"
 fi
 

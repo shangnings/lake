@@ -1,8 +1,7 @@
 """
-缠论计算引擎 — 封装现有 chan_wrapper.py 的缠论计算逻辑
+缠论计算引擎 — 使用 chanpy 注入服务端获取的 K 线数据
 
-关键改动：不再依赖 CChan 构造函数自动从网络获取数据。
-改为通过 trigger_load() 手动注入 K 线数据，然后计算缠论结构。
+通过 trigger_load() 手动注入 K 线数据，不依赖 CChan 的网络数据源。
 """
 import sys
 import os
@@ -16,8 +15,8 @@ except ImportError:
     import typing
     typing.Self = Self  # type: ignore
 
-# 确保 chanpy_lib 在路径中（位于 lake/tools/trading/chanpy_lib）
-chanpy_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools", "trading", "chanpy_lib")
+# 确保 vendored chanpy 在路径中
+chanpy_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trading", "chanpy_lib")
 if chanpy_path not in sys.path:
     sys.path.insert(0, chanpy_path)
 

@@ -1,6 +1,8 @@
 package controller
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -17,6 +19,32 @@ func TestIsMinuteKLinePeriod(t *testing.T) {
 		if isMinuteKLinePeriod(period) {
 			t.Fatalf("expected %s not to be a minute period", period)
 		}
+	}
+}
+
+func TestFetchKLineFromChanService(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/kline/600519" {
+			t.Fatalf("path = %s", r.URL.Path)
+		}
+		if r.URL.Query().Get("days") != "20" {
+			t.Fatalf("days = %s", r.URL.Query().Get("days"))
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"stock_code":"600519.SH",
+			"period":"day",
+			"klines":[{"date":"2026-12-11","date_ms":1765382400000,"open":10,"high":11,"low":9,"close":10.5,"volume":100}]
+		}`))
+	}))
+	defer server.Close()
+
+	response, err := fetchKLineFromChanService("600519", 20, "forward", server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.StockCode != "600519.SH" || len(response.KLines) != 1 {
+		t.Fatalf("unexpected response: %+v", response)
 	}
 }
 

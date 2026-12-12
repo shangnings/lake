@@ -54,7 +54,7 @@ type FuyaoConfig struct {
 
 type ChanServiceConfig struct {
 	URL     string `mapstructure:"url"`
-	Mode    string `mapstructure:"mode"` // "http" or "legacy"
+	Mode    string `mapstructure:"mode"` // 兼容旧配置；当前仅使用 HTTP
 	Timeout int    `mapstructure:"timeout"`
 	Retry   int    `mapstructure:"retry"`
 }

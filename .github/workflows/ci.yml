@@ -44,8 +44,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install -r services/chan-service/requirements.txt
-      - run: python -m py_compile services/chan-service/*.py
+      - run: python -m pip install -r services/chan-service/requirements-dev.txt
+      - run: python -m compileall -q services/chan-service
+      - run: python -m pytest services/chan-service/trading/tests -q
 
   database-init:
     runs-on: ubuntu-latest

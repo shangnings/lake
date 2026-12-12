@@ -12,8 +12,19 @@ from fastapi import FastAPI, Query, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import ChanServiceConfig
-from models import AnalyzeRequest, ChanAnalysisResponse, KLineItem, BiItem, ZhongshuItem, BSPItem
+from models import (
+    AnalyzeRequest,
+    BacktestRequest,
+    BSPItem,
+    ChanAnalysisResponse,
+    KLineItem,
+    ZhongshuItem,
+    BiItem,
+)
 from kline_provider import KLineProvider, StockInfo, SectorInfo
+from trading.backtest_service import BacktestService
+from trading.screening import DBStocksDetector
+from trading.strategies import list_strategies
 
 
 def _normalize_thscode(stock_code: str) -> str:
@@ -53,6 +64,7 @@ provider = KLineProvider(
 # 创建缠论引擎
 from chan_engine import ChanEngine
 engine = ChanEngine()
+backtest_service = BacktestService(provider)
 
 
 @asynccontextmanager
@@ -159,6 +171,91 @@ async def analyze(
             status_code=500,
             detail=f"Chan analysis failed: {str(e)}",
         )
+
+
+# ==================== 行情 API ====================
+
+@app.get("/api/kline/{stock_code}")
+def get_kline(
+    stock_code: str,
+    days: int = Query(default=250, ge=1, le=1000, description="K 线数量"),
+    adjust: str = Query(default="forward", description="复权类型"),
+):
+    """返回统一的日线数据，数据库不足时自动按配置回退到网络数据源。"""
+    thscode = _normalize_thscode(stock_code)
+    klines = provider.get_klines(stock_code, days, adjust)
+    if not klines:
+        raise HTTPException(status_code=404, detail=f"No K-line data found for stock: {stock_code}")
+    return {
+        "stock_code": thscode,
+        "period": "day",
+        "klines": klines,
+    }
+
+
+@app.get("/api/kline/akshare/{stock_code}")
+def get_akshare_kline(
+    stock_code: str,
+    days: int = Query(default=60, ge=1, le=1000, description="K 线数量"),
+):
+    """仅通过 AKShare 获取日线，保留原 Go Provider 所需的数组格式。"""
+    from trading.akshare_kline import fetch_kline
+
+    rows = fetch_kline(stock_code, days)
+    if rows and isinstance(rows[0], dict) and rows[0].get("error"):
+        raise HTTPException(status_code=502, detail=str(rows[0]["error"]))
+    return rows
+
+
+# ==================== 策略筛选与回测 ====================
+
+@app.get("/api/screening/strategies")
+def get_screening_strategies():
+    """列出 Python 服务支持的筛选策略。"""
+    return {"strategies": list_strategies()}
+
+
+@app.post("/api/screening/tasks/{task_id}/run")
+def run_screening_task(task_id: int):
+    """执行 task 表中由 Python 负责的形态筛选任务。"""
+    detector = DBStocksDetector(
+        db_config={
+            "host": config.db_host,
+            "port": config.db_port,
+            "user": config.db_user,
+            "password": config.db_password,
+            "database": config.db_name,
+            "charset": "utf8mb4",
+        },
+        kline_provider=provider,
+    )
+    result_count = detector.run_task(task_id)
+    if result_count < 0:
+        raise HTTPException(status_code=500, detail=f"Screening task {task_id} failed")
+    return {
+        "status": "success",
+        "task_id": task_id,
+        "result_count": result_count,
+    }
+
+
+@app.post("/api/backtest/run")
+def run_backtest(payload: BacktestRequest):
+    """使用统一行情服务运行 Python 策略回测。"""
+    try:
+        return backtest_service.run(
+            stock_code=payload.stock_code,
+            stock_name=payload.stock_name,
+            days=payload.days,
+            hold_days=payload.hold_days,
+            strategy_name=payload.strategy_name,
+            strategy_config=payload.strategy_config,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Backtest failed: {exc}")
 
 
 # ==================== 股票查询 ====================

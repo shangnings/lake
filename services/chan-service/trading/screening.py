@@ -1,11 +1,5 @@
-"""
-K 线形态检测工具 - 数据库版
+"""从数据库读取策略任务并执行 Python 形态筛选。"""
 
-从 task 表读取任务配置 → 从 strategy 表读取策略配置 → 执行检测
-→ 写入 task_result 表 → 更新 task 状态
-"""
-
-import sys
 import os
 import json
 import time
@@ -13,15 +7,12 @@ import logging
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 
+import pandas as pd
 import pymysql
 from pymysql.cursors import DictCursor
 
-script_dir = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, script_dir)
-os.chdir(script_dir)
-
-from strategies import get_strategy
-from utils import setup_logger, validate_stock_code
+from .strategies import get_strategy
+from .utils import setup_logger, validate_stock_code
 
 
 DB_CONFIG = {
@@ -58,8 +49,9 @@ def extract_score(strategy_name: str, fields: dict) -> float:
 class DBStocksDetector:
     """基于数据库的 K 线形态检测工具"""
 
-    def __init__(self, db_config: Optional[Dict] = None):
+    def __init__(self, db_config: Optional[Dict] = None, kline_provider=None):
         self.db_config = db_config or DB_CONFIG
+        self.kline_provider = kline_provider
         self.logger = setup_logger("DBDetector", level=logging.INFO)
         self._data_cache: Dict[str, Any] = {}
 
@@ -242,8 +234,6 @@ class DBStocksDetector:
 
     def _get_kline(self, stock_code: str, kline_level: str, count: int) -> Any:
         """获取 K 线数据（带缓存）"""
-        from provider import get_provider
-
         cache_key = f"{stock_code}_{kline_level}_{count}"
         if cache_key in self._data_cache:
             return self._data_cache[cache_key]
@@ -251,48 +241,28 @@ class DBStocksDetector:
         if not validate_stock_code(stock_code):
             return None
 
-        # 从 provider 表读取活跃的数据源
-        provider_name, provider_config = self._get_active_provider()
-        if not provider_name:
-            self.logger.error("  provider 表中无活跃数据源，跳过")
+        if kline_level not in ("day", "daily"):
+            self.logger.warning("  Python 策略当前仅支持日线复权数据：%s", kline_level)
             return None
-        from provider import get_provider
+
+        if self.kline_provider is None:
+            self.logger.error("  K 线服务未初始化，跳过")
+            return None
+
         try:
-            provider = get_provider(provider_name, provider_config)
-            df = provider.get_kline_history(symbol=stock_code, period=kline_level, count=count)
-            if df is not None and not df.empty:
+            klines = self.kline_provider.get_klines(stock_code, count, adjust="forward")
+            if not klines:
+                return None
+
+            df = pd.DataFrame(klines)
+            df = df.rename(columns={"date": "trade_date"})
+            df = df.sort_values("trade_date").reset_index(drop=True)
+            if not df.empty:
                 self._data_cache[cache_key] = df
             return df
         except Exception as e:
             self.logger.error(f"  获取 {stock_code} 数据失败：{e}")
             return None
-
-    def _get_active_provider(self) -> tuple:
-        """从 provider 表读取活跃的数据源配置
-
-        Returns:
-            tuple: (provider_name, provider_config_dict) 若无活跃数据源则返回 (None, None)
-        """
-        conn = self._get_connection()
-        try:
-            with conn.cursor(DictCursor) as cursor:
-                cursor.execute("SELECT name, config FROM provider WHERE is_active = 1 LIMIT 1")
-                row = cursor.fetchone()
-        finally:
-            conn.close()
-
-        if not row:
-            return None, None
-
-        name = row["name"]
-        config_raw = row["config"]
-        config = {}
-        if config_raw:
-            try:
-                config = json.loads(config_raw) if isinstance(config_raw, str) else config_raw
-            except json.JSONDecodeError:
-                self.logger.warning(f"  provider {name} 配置 JSON 解析失败")
-        return name, config
 
     def _save_results(self, task_id: int, results: List[Dict]) -> int:
         conn = self._get_connection()

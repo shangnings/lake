@@ -16,7 +16,6 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --index-url=${PIP_INDEX_URL} -r /app/requirements.txt
 
 COPY services/chan-service /app/services/chan-service
-COPY tools/trading/chanpy_lib /app/tools/trading/chanpy_lib
 
 RUN chown -R lake:lake /app
 

@@ -7,18 +7,11 @@ K 线数据提供者：
 
 兼容 Go 后端所有数据源类型：sina、eastmoney、tonghuashun、akshare 等
 """
-import os
-import sys
 import json
 import time
 import math
 from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any, Tuple
-
-# 确保 chanpy_lib 在路径中（位于 lake/tools/trading/chanpy_lib）
-chanpy_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools", "trading", "chanpy_lib")
-if chanpy_path not in sys.path:
-    sys.path.insert(0, chanpy_path)
 
 import pymysql
 
@@ -304,6 +297,42 @@ class FuyaoSource:
         return f"{code}.SH"
 
 
+class AKShareSource:
+    """AKShare 数据源。
+
+    AKShare 的导入和请求成本较高，因此仅在真正使用该数据源时加载。
+    """
+
+    def fetch(self, stock_code: str, days: int) -> KLineResult:
+        try:
+            from trading.akshare_kline import fetch_kline
+
+            rows = fetch_kline(stock_code, days)
+            if rows and isinstance(rows[0], dict) and rows[0].get("error"):
+                return KLineResult(False, error=f"akshare: {rows[0]['error']}")
+
+            klines = []
+            for row in rows:
+                if not isinstance(row, list) or len(row) < 6:
+                    continue
+                dt = datetime.fromtimestamp(row[0] / 1000.0)
+                klines.append({
+                    "date": dt.strftime("%Y-%m-%d"),
+                    "date_ms": int(row[0]),
+                    "open": float(row[1]),
+                    "high": float(row[2]),
+                    "low": float(row[3]),
+                    "close": float(row[4]),
+                    "volume": int(row[5]),
+                })
+
+            if not klines:
+                return KLineResult(False, error=f"akshare: no kline data for {stock_code}")
+            return KLineResult(True, data=klines)
+        except Exception as e:
+            return KLineResult(False, error=f"akshare: {str(e)}")
+
+
 # ==================== 主提供者 ====================
 
 class KLineProvider:
@@ -344,6 +373,8 @@ class KLineProvider:
             all_external_klines = []
 
             for pc in self._provider_configs:
+                if not pc.is_active:
+                    continue
                 result = self._try_provider(pc, stock_code, days, adjust)
                 if result.success:
                     return self._merge_klines(db_klines, result.data)
@@ -380,6 +411,9 @@ class KLineProvider:
                 api_key = cfg.get("api_key", self._fuyao_api_key)
                 api_url = self._fuyao_api_url or "https://fuyao.aicubes.cn"
                 return FuyaoSource(api_key=api_key, api_url=api_url).fetch(stock_code, days, adjust)
+
+            elif pc.name == "akshare":
+                return AKShareSource().fetch(stock_code, days)
 
             else:
                 return KLineResult(False, error=f"{pc.label}: unsupported provider '{pc.name}'")
@@ -471,10 +505,14 @@ class KLineProvider:
 
             sql = """
                 SELECT stock_code, trade_date, open, high, low, close, volume
-                FROM stock_k_line
-                WHERE stock_code = %s
+                FROM (
+                    SELECT stock_code, trade_date, open, high, low, close, volume
+                    FROM stock_k_line
+                    WHERE stock_code = %s
+                    ORDER BY trade_date DESC
+                    LIMIT %s
+                ) recent
                 ORDER BY trade_date ASC
-                LIMIT %s
             """
             cursor = conn.cursor(pymysql.cursors.DictCursor)
             cursor.execute(sql, (stock_code, limit))

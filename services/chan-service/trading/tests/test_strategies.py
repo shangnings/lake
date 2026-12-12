@@ -8,16 +8,10 @@
 import pytest
 import pandas as pd
 import numpy as np
-from datetime import datetime
-import os
-import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from strategies import get_strategy
-from strategies.base import BaseStrategy
-from provider import get_provider
-from utils import Cache, validate_stock_code, format_number, retry_with_backoff
+from trading.strategies import get_strategy
+from trading.strategies.base import BaseStrategy
+from trading.utils import Cache, validate_stock_code, format_number, retry_with_backoff
 
 
 class TestShadowLineStrategy:

@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -73,11 +73,15 @@ type ChanAnalysisResponse struct {
 
 // KLineController K 线数据控制器
 type KLineController struct {
-	apiKey string
+	apiKey         string
+	chanServiceURL string
 }
 
 func NewKLineController(apiKey string) *KLineController {
-	return &KLineController{apiKey: apiKey}
+	return &KLineController{
+		apiKey:         apiKey,
+		chanServiceURL: chanServiceBaseURL(),
+	}
 }
 
 // GetKLine 获取 K 线数据
@@ -113,8 +117,7 @@ func (c *KLineController) GetKLine(ctx *gin.Context) {
 		return
 	}
 
-	// 调用 Python 脚本获取 K 线
-	result, err := fetchKLineFromPython(code, days, adjust, c.apiKey)
+	result, err := fetchKLineFromChanService(code, days, adjust, c.chanServiceURL)
 	if err != nil {
 		ctx.JSON(500, gin.H{"error": fmt.Sprintf("fetch kline failed: %s", err.Error())})
 		return
@@ -152,38 +155,39 @@ func minuteKLineResponse(code, period string, klines []market_data.KLine) KLineR
 	}
 }
 
-// fetchKLineFromPython 调用 Python 脚本获取 K 线
-func fetchKLineFromPython(code string, days int, adjust string, apiKey string) (KLineResponse, error) {
+// fetchKLineFromChanService 通过 chan-service 获取日线数据。
+func fetchKLineFromChanService(code string, days int, adjust string, chanServiceURL string) (KLineResponse, error) {
 	var result KLineResponse
 
-	scriptPath := getPythonScriptPath("fuyao_kline.py")
-
-	// 使用 venv 中的 Python 3.11
-	pythonPath := getPythonPath()
-
-	cmd := exec.Command(pythonPath, scriptPath, code, strconv.Itoa(days), "--adjust", adjust)
-	cmd.Env = append(cmd.Env, fmt.Sprintf("FUYAO_API_KEY=%s", apiKey))
-
-	output, err := cmd.Output()
+	endpoint := fmt.Sprintf(
+		"%s/api/kline/%s?days=%d&adjust=%s",
+		strings.TrimRight(chanServiceURL, "/"),
+		url.PathEscape(code),
+		days,
+		url.QueryEscape(adjust),
+	)
+	resp, err := (&http.Client{Timeout: 60 * time.Second}).Get(endpoint)
 	if err != nil {
 		return result, err
 	}
+	defer resp.Body.Close()
 
-	// 解析 JSON 输出
-	type RawResponse struct {
-		StockCode string      `json:"stock_code"`
-		Period    string      `json:"period"`
-		KLines    []KLineItem `json:"klines"`
-	}
-
-	var raw RawResponse
-	if err := json.Unmarshal(output, &raw); err != nil {
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
 		return result, err
 	}
-
-	result.StockCode = raw.StockCode
-	result.Period = raw.Period
-	result.KLines = raw.KLines
+	if resp.StatusCode != http.StatusOK {
+		var errorResponse struct {
+			Detail string `json:"detail"`
+		}
+		if json.Unmarshal(body, &errorResponse) == nil && errorResponse.Detail != "" {
+			return result, fmt.Errorf("chan service: %s", errorResponse.Detail)
+		}
+		return result, fmt.Errorf("chan service status %d", resp.StatusCode)
+	}
+	if err := json.Unmarshal(body, &result); err != nil {
+		return result, err
+	}
 
 	return result, nil
 }
@@ -191,13 +195,15 @@ func fetchKLineFromPython(code string, days int, adjust string, apiKey string) (
 // ChanController 缠论分析控制器
 type ChanController struct {
 	apiKey         string
-	chanServiceURL string // Python 缠论服务地址（可为空，为空则使用 legacy 模式）
+	chanServiceURL string
 }
 
-// NewChanController 创建缠论控制器
-// 当 chanServiceURL 非空时，使用 HTTP 模式调用 Python 服务
-// 当 chanServiceURL 为空时，使用 legacy 模式（exec.Command）
+// NewChanController 创建缠论控制器。
+// chanServiceURL 为空时使用默认的本地 chan-service 地址。
 func NewChanController(apiKey string, chanServiceURL string) *ChanController {
+	if chanServiceURL == "" {
+		chanServiceURL = chanServiceBaseURL()
+	}
 	return &ChanController{
 		apiKey:         apiKey,
 		chanServiceURL: chanServiceURL,
@@ -222,25 +228,11 @@ func (c *ChanController) GetAnalysis(ctx *gin.Context) {
 
 	adjust := ctx.DefaultQuery("adjust", "forward")
 
-	// 根据配置选择模式
-	if c.chanServiceURL != "" {
-		// HTTP 模式：调用 Python 服务
-		result, err := c.fetchFromChanService(code, days, adjust)
-		if err != nil {
-			ctx.JSON(500, gin.H{"error": fmt.Sprintf("chan service failed: %s", err.Error())})
-			return
-		}
-		ctx.JSON(200, result)
-		return
-	}
-
-	// Legacy 模式：exec.Command
-	result, err := fetchChanAnalysisFromPython(code, days, adjust, c.apiKey)
+	result, err := c.fetchFromChanService(code, days, adjust)
 	if err != nil {
-		ctx.JSON(500, gin.H{"error": fmt.Sprintf("chan analysis failed: %s", err.Error())})
+		ctx.JSON(500, gin.H{"error": fmt.Sprintf("chan service failed: %s", err.Error())})
 		return
 	}
-
 	ctx.JSON(200, result)
 }
 
@@ -303,103 +295,10 @@ func (c *ChanController) fetchFromChanService(code string, days int, adjust stri
 	return result, nil
 }
 
-// fetchChanAnalysisFromPython 调用 Python 脚本进行缠论分析（Legacy 模式）
-func fetchChanAnalysisFromPython(code string, days int, adjust string, apiKey string) (ChanAnalysisResponse, error) {
-	var result ChanAnalysisResponse
-
-	scriptPath := getPythonScriptPath("chan_wrapper.py")
-
-	// 使用 venv 中的 Python 3.11
-	pythonPath := getPythonPath()
-
-	cmd := exec.Command(pythonPath, scriptPath, "analyze", code, strconv.Itoa(days), "--adjust", adjust)
-	cmd.Env = append(cmd.Env, fmt.Sprintf("FUYAO_API_KEY=%s", apiKey))
-
-	output, err := cmd.Output()
-	if err != nil {
-		return result, err
+func chanServiceBaseURL() string {
+	value := strings.TrimRight(os.Getenv("LAKE_CHAN_SERVICE_URL"), "/")
+	if value == "" {
+		return "http://localhost:9081"
 	}
-
-	// 解析 JSON 输出
-	var raw struct {
-		StockCode    string         `json:"stock_code"`
-		Period       string         `json:"period"`
-		KLines       []KLineItem    `json:"klines"`
-		BiList       []BiItem       `json:"bi_list"`
-		ZhongshuList []ZhongshuItem `json:"zhongshu_list"`
-		BSPList      []BSPItem      `json:"bsp_list"`
-	}
-	if err := json.Unmarshal(output, &raw); err != nil {
-		return result, err
-	}
-
-	result.StockCode = raw.StockCode
-	result.Period = raw.Period
-	result.KLines = raw.KLines
-	result.BiList = raw.BiList
-	result.ZhongshuList = raw.ZhongshuList
-	result.BSPList = raw.BSPList
-
-	// 规范化 date_ms 为毫秒格式（chanpy 返回的是秒，需要转毫秒）
-	for i := range result.KLines {
-		if result.KLines[i].DateMs > 0 && result.KLines[i].DateMs < 1e12 {
-			result.KLines[i].DateMs *= 1000
-		}
-	}
-
-	return result, nil
-}
-
-// getPythonScriptPath 获取 Python 脚本路径
-func getPythonScriptPath(scriptName string) string {
-	// 使用可执行文件所在目录来确定项目根目录
-	exe, err := os.Executable()
-	if err != nil {
-		return fmt.Sprintf("tools/trading/%s", scriptName)
-	}
-	// exe 可能在 build/ 或 dist/ 目录中，向上查找
-	dir := exe
-	for i := 0; i < 5; i++ {
-		testPath := fmt.Sprintf("%s/tools/trading/%s", dir, scriptName)
-		if _, err := os.Stat(testPath); err == nil {
-			return testPath
-		}
-		dir = filepath.Dir(dir)
-	}
-	// fallback
-	return fmt.Sprintf("%s/tools/trading/%s", filepath.Dir(filepath.Dir(exe)), scriptName)
-}
-
-// getPythonPath 获取 venv 中的 Python 路径
-func getPythonPath() string {
-	exe, err := os.Executable()
-	if err != nil {
-		return "python3"
-	}
-	dir := exe
-	for i := 0; i < 5; i++ {
-		venvPython := fmt.Sprintf("%s/tools/trading/.venv/bin/python3", dir)
-		if _, err := os.Stat(venvPython); err == nil {
-			return venvPython
-		}
-		dir = filepath.Dir(dir)
-	}
-	return "python3"
-}
-
-// getProjectRoot 获取项目根目录（保留兼容）
-func getProjectRoot() string {
-	exe, err := os.Executable()
-	if err != nil {
-		return "."
-	}
-	dir := exe
-	for i := 0; i < 5; i++ {
-		testPath := fmt.Sprintf("%s/tools/trading", dir)
-		if _, err := os.Stat(testPath); err == nil {
-			return dir
-		}
-		dir = filepath.Dir(dir)
-	}
-	return "."
+	return value
 }

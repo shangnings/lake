@@ -7,8 +7,8 @@ set -e
 # 项目根目录（自动获取）
 PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CHAN_SERVICE_DIR="$PROJECT_ROOT/services/chan-service"
-VENV_DIR="$PROJECT_ROOT/tools/trading/.venv"
-CHANPY_LIB="$PROJECT_ROOT/tools/trading/chanpy_lib"
+VENV_DIR="$PROJECT_ROOT/services/chan-service/.venv"
+CHANPY_LIB="$PROJECT_ROOT/services/chan-service/trading/chanpy_lib"
 PYTHON_PATH="${CHAN_PYTHON_PATH:-$(command -v python3.10 2>/dev/null || command -v python3.11 2>/dev/null || command -v python3 2>/dev/null)}"
 
 # 颜色输出

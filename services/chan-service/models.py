@@ -2,7 +2,7 @@
 缠论服务数据模型
 """
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Any, Dict, Optional
 
 
 class KLineItem(BaseModel):
@@ -63,3 +63,14 @@ class AnalyzeRequest(BaseModel):
     stock_code: str = Field(..., description="股票代码，如 '600519' 或 '600519.SH'")
     days: int = Field(default=250, ge=1, le=1000, description="分析天数")
     adjust: str = Field(default="forward", description="复权类型")
+
+
+class BacktestRequest(BaseModel):
+    """Python 策略回测请求。"""
+
+    stock_code: str = Field(..., description="股票代码")
+    stock_name: str = Field(default="", description="股票名称")
+    days: int = Field(default=250, ge=30, le=2000, description="获取 K 线数量")
+    hold_days: int = Field(default=5, ge=1, le=60, description="持有天数")
+    strategy_name: str = Field(default="golden_needle", description="策略编码")
+    strategy_config: Dict[str, Any] = Field(default_factory=dict, description="策略参数")

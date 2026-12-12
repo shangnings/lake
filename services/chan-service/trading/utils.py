@@ -213,9 +213,24 @@ def validate_stock_code(code: str) -> bool:
     """
     if not code:
         return False
+    valid_suffixes = [".SH", ".SZ", ".BJ", ".HK", ".SS", ".CSI", ".TI"]
+    return any(code.upper().endswith(suffix) for suffix in valid_suffixes)
 
-    valid_suffixes = [".SH", ".SZ", ".HK", ".SS"]
-    return any(code.endswith(suffix) for suffix in valid_suffixes)
+
+def normalize_stock_code(code: str) -> str:
+    """将裸 A 股代码转换为带交易所后缀的代码。"""
+    value = code.strip().upper()
+    if not value:
+        return ""
+    if "." in value:
+        return value
+    if value.startswith("6"):
+        return f"{value}.SH"
+    if value.startswith(("0", "2", "3")):
+        return f"{value}.SZ"
+    if value.startswith(("4", "8")):
+        return f"{value}.BJ"
+    return value
 
 
 def ensure_dir(path: str) -> str:

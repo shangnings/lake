@@ -26,7 +26,7 @@ docker compose logs -f chan
 
 - `web`: React 静态文件和 Nginx，对外暴露 `LAKE_WEB_PORT`
 - `api`: Go 业务 API，仅内部网络访问
-- `chan`: Python 缠论服务，仅内部网络访问
+- `chan`: Python 行情、缠论、形态筛选和回测服务，仅内部网络访问
 - `mysql`: MySQL 8，数据保存在 `mysql_data` 卷
 - `init`: 一次性数据库初始化服务
 
