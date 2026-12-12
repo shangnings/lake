@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-## [0.1.0] - 2026-12-12
+## [0.1.0] - Unreleased
 
 ### Added
 
@@ -29,4 +29,4 @@
 - 移除重复的 `tools/trading` 独立工具目录。
 
 [Unreleased]: https://github.com/shangnings/lake/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/shangnings/lake/releases/tag/v0.1.0
+[0.1.0]: https://github.com/shangnings/lake/compare/e8a6a1f...develop/0.1.0

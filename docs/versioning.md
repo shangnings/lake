@@ -1,12 +1,15 @@
 # 版本管理规范
 
-Lake 使用轻量 Trunk-Based Development、Semantic Versioning 和 Tag 驱动发布。
+Lake 使用版本开发分支、Semantic Versioning、Pull Request 和 Tag 驱动发布。
 
 ## 分支
 
-- `main` 是唯一长期分支，必须保持可构建和可部署。
-- 功能、修复和重构使用短生命周期分支：`feat/`、`fix/`、`refactor/`、`docs/`、`chore/`。
-- 变更通过 Pull Request 和 CI 合并到 `main`，推荐使用 Squash Merge。
+- `main` 是受保护的稳定分支，只能通过 Pull Request 合并。
+- `develop/0.1.0` 是当前版本开发分支，集成进入 `0.1.0` 的功能、修复和文档。
+- 功能、修复和重构使用短生命周期分支：`feat/`、`fix/`、`refactor/`、`docs/`、`chore/`，默认合并到当前 `develop/*`。
+- 版本开发完成后，从 `develop/0.1.0` 创建到 `main` 的 Pull Request。
+- 必须等待 CI 和 Security 全部通过，再由维护者人工合并，不自动合并。
+- `0.1.0` 开发期间不创建版本标签。
 
 提交信息保留项目前缀，并推荐 Conventional Commit 类型：
 
@@ -30,14 +33,22 @@ Git 标签是版本号的唯一真源，不再额外维护重复的版本文件�
 ## 发布流程
 
 ```bash
-git switch main
+git switch develop/0.1.0
 git pull --ff-only
 
-# 更新 CHANGELOG.md
-git commit -m "[lake] chore(release): prepare vX.Y.Z"
+# 确认 CHANGELOG、迁移和文档完成
+git push origin develop/0.1.0
+gh pr create --base main --head develop/0.1.0
 
+# CI 和 Security 通过后由维护者人工合并
+```
+
+只有维护者完成合并并决定正式发布后，才从 `main` 创建标签：
+
+```bash
+git switch main
+git pull --ff-only
 git tag -a vX.Y.Z -m "Lake vX.Y.Z"
-git push origin main
 git push origin vX.Y.Z
 ```
 
