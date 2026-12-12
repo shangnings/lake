@@ -16,12 +16,14 @@
 - 增加同花顺公式策略定义、策略筛选、Python 回测和财经日历能力。
 - 增加浅色/深色主题、自选股缠论行情、市场筛选和名称/代码搜索。
 - 增加 GHCR 多镜像发布、GitHub Release、Dependabot 和 Secret Scan。
+- Dependabot 改为面向 `develop/0.1.0` 的分组更新，并暂缓工具链和前端框架大版本升级。
 
 ### Changed
 
 - Python 交易代码统一迁入 `services/chan-service/trading`。
 - Go API 通过 chan-service HTTP API 获取日线、执行缠论分析、策略筛选和回测。
 - 端口和运行配置统一使用 `LAKE_*` 环境变量。
+- 更新 GitHub Actions、GORM、FastAPI、Uvicorn 和 typing-extensions 的小版本。
 
 ### Removed
 

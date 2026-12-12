@@ -7,7 +7,8 @@ require (
 	github.com/go-co-op/gocron/v2 v2.1.1
 	github.com/rs/zerolog v1.31.0
 	github.com/spf13/viper v1.18.2
-	gorm.io/gorm v1.30.0
+	gorm.io/driver/mysql v1.6.0
+	gorm.io/gorm v1.31.2
 )
 
 require (
@@ -58,5 +59,4 @@ require (
 	google.golang.org/protobuf v1.31.0 // indirect
 	gopkg.in/ini.v1 v1.67.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
-	gorm.io/driver/mysql v1.6.0 // indirect
 )
