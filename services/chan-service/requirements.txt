@@ -1,5 +1,5 @@
 fastapi==0.162.5
-uvicorn[standard]==0.54.0
+uvicorn[standard]==0.56.0
 PyMySQL==1.2.4
 pydantic==2.13.3
 numpy>=1.26,<3
